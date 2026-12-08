@@ -1,0 +1,142 @@
+/* =========================================================================
+   Vintage Cool Ops — Refined Design Tokens (Plus Jakarta Sans + Clean Palette)
+   ========================================================================= */
+:root {
+  --bg: #f6f8fb;
+  --surface: #ffffff;
+  --surface-subtle: #f8fafd;
+  --chip: #edf2f8;
+  --ink: #0f172a;
+  --sub: #475569;
+  --muted: #64748b;
+  --line: #e2e8f0;
+  --line-strong: #cbd5e1;
+
+  /* Brand & Semantic Colors */
+  --brand: #114B9F;
+  --brand-dark: #0A3675;
+  --brand-soft: #eaf2ff;
+  --accent-red: #DC2626;
+
+  --good: #15803d;
+  --good-bg: #effcf4;
+  --good-border: #bbf7d0;
+
+  --warn: #b45309;
+  --warn-bg: #fffbeb;
+  --warn-border: #fde68a;
+
+  --bad: #be123c;
+  --bad-bg: #fff1f2;
+  --bad-border: #fecdd3;
+
+  --free-accent: #0f766e;
+  --free-bg: #f0fdfa;
+  --free-border: #99f6e4;
+
+  --cash: #15803d;
+  --momo: #d97706;
+  --credit: #e11d48;
+  --owes: #7c3aed;
+  --owes-bg: #f5f3ff;
+  --owes-border: #ddd6fe;
+  --expense: #7c3aed;
+
+  /* Radii & Elevation */
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 18px;
+  --r-pill: 999px;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.03);
+  --shadow-md: 0 10px 28px rgba(15, 23, 42, 0.07);
+  --shadow-lg: 0 24px 60px rgba(10, 32, 66, 0.25);
+
+  /* Crisp Modern Typography */
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* Layout */
+  --sidebar-w: 256px;
+  --header-h: 64px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b1220;
+    --surface: #111b2e;
+    --surface-subtle: #162238;
+    --chip: #1c2b45;
+    --ink: #f1f5f9;
+    --sub: #94a3b8;
+    --muted: #64748b;
+    --line: #213049;
+    --line-strong: #314563;
+
+    --brand: #3b82f6;
+    --brand-dark: #93c5fd;
+    --brand-soft: rgba(59, 130, 246, 0.16);
+
+    --good: #4ade80;
+    --good-bg: rgba(34, 197, 94, 0.13);
+    --good-border: rgba(34, 197, 94, 0.34);
+
+    --warn: #fbbf24;
+    --warn-bg: rgba(245, 158, 11, 0.14);
+    --warn-border: rgba(245, 158, 11, 0.34);
+
+    --bad: #fb7185;
+    --bad-bg: rgba(244, 63, 94, 0.14);
+    --bad-border: rgba(244, 63, 94, 0.36);
+
+    --free-accent: #2dd4bf;
+    --free-bg: rgba(20, 184, 166, 0.14);
+    --free-border: rgba(20, 184, 166, 0.34);
+
+    --cash: #4ade80;
+    --momo: #fbbf24;
+    --credit: #fb7185;
+    --owes: #a78bfa;
+    --owes-bg: rgba(139, 92, 246, 0.16);
+    --owes-border: rgba(167, 139, 250, 0.36);
+    --expense: #a78bfa;
+
+    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 12px 28px rgba(0, 0, 0, 0.4);
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #0b1220;
+  --surface: #111b2e;
+  --surface-subtle: #162238;
+  --chip: #1c2b45;
+  --ink: #f1f5f9;
+  --sub: #94a3b8;
+  --muted: #64748b;
+  --line: #213049;
+  --line-strong: #314563;
+  --brand: #3b82f6;
+  --brand-dark: #93c5fd;
+  --brand-soft: rgba(59, 130, 246, 0.16);
+  --good: #4ade80;
+  --good-bg: rgba(34, 197, 94, 0.13);
+  --good-border: rgba(34, 197, 94, 0.34);
+  --warn: #fbbf24;
+  --warn-bg: rgba(245, 158, 11, 0.14);
+  --warn-border: rgba(245, 158, 11, 0.34);
+  --bad: #fb7185;
+  --bad-bg: rgba(244, 63, 94, 0.14);
+  --bad-border: rgba(244, 63, 94, 0.36);
+  --free-accent: #2dd4bf;
+  --free-bg: rgba(20, 184, 166, 0.14);
+  --free-border: rgba(20, 184, 166, 0.34);
+  --cash: #4ade80;
+  --momo: #fbbf24;
+  --credit: #fb7185;
+  --owes: #a78bfa;
+  --owes-bg: rgba(139, 92, 246, 0.16);
+  --owes-border: rgba(167, 139, 250, 0.36);
+  --expense: #a78bfa;
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 12px 28px rgba(0, 0, 0, 0.4);
+}

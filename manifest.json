@@ -1,15 +1,16 @@
 {
-  "name": "VC Ops",
+  "name": "Vintage Cool Ops",
   "short_name": "VC Ops",
-  "description": "Vintage Cool — Operation and Sales Management staff portal.",
+  "description": "Vintage Cool — Operations and Sales Management staff portal.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#f6f9fc",
+  "orientation": "any",
+  "background_color": "#f6f8fb",
   "theme_color": "#114B9F",
   "icons": [
+    { "src": "icons/icon-180.png", "sizes": "180x180", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
