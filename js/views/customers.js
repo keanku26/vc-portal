@@ -296,6 +296,8 @@ export function renderCustomersModule() {
 
     el.querySelectorAll('[data-cust-approve]').forEach((b) => {
       b.addEventListener('click', async () => {
+        if (!PERMS.canApproveCredit(role) || b.disabled) return;
+        b.disabled = true;
         try {
           await state.db.update(TABLES.customers, b.dataset.custApprove, {
             status: 'active',
@@ -306,6 +308,7 @@ export function renderCustomersModule() {
           showToast('Customer approved');
           await refreshCoreData({ silent: true });
         } catch (err) {
+          b.disabled = false;
           showToast(describeDbError(err));
         }
       });
@@ -313,6 +316,8 @@ export function renderCustomersModule() {
 
     el.querySelectorAll('[data-cust-reject]').forEach((b) => {
       b.addEventListener('click', async () => {
+        if (!PERMS.canApproveCredit(role) || b.disabled) return;
+        b.disabled = true;
         try {
           await state.db.update(TABLES.customers, b.dataset.custReject, {
             status: 'rejected',
@@ -323,6 +328,7 @@ export function renderCustomersModule() {
           showToast('Customer request rejected');
           await refreshCoreData({ silent: true });
         } catch (err) {
+          b.disabled = false;
           showToast(describeDbError(err));
         }
       });

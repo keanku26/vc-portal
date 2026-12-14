@@ -122,8 +122,8 @@ export function renderTripsModule({ showSubTabs = true, parentTab = 'trips' } = 
           </div>
           <div class="grid-3" style="margin-bottom:16px">
             <div class="kpi-card"><div class="kpi-label">Bags Sold</div><div class="kpi-value good">${fmtNum(m.bagsSold)}</div></div>
-            <div class="kpi-card"><div class="kpi-label">Cash Expected</div><div class="kpi-value brand">${money(m.cashExpected)}</div><div class="kpi-sub">${m.routeCashCollections ? `Incl. ${money(m.routeCashCollections)} credit collected` : 'From cash sales'}</div></div>
-            <div class="kpi-card"><div class="kpi-label">MoMo Logged</div><div class="kpi-value warn">${money(m.momoLogged)}</div><div class="kpi-sub">Paid to company line</div></div>
+            <div class="kpi-card"><div class="kpi-label">Cash Expected</div><div class="kpi-value brand">${money(m.cashExpectedWithPending)}</div><div class="kpi-sub">${m.pendingRouteCash ? `Incl. ${money(m.pendingRouteCash)} credit pending ack` : m.routeCashCollections ? `Incl. ${money(m.routeCashCollections)} credit collected` : 'From cash sales'}</div></div>
+            <div class="kpi-card"><div class="kpi-label">MoMo Logged</div><div class="kpi-value warn">${money(m.momoLogged + m.pendingRouteMomo)}</div><div class="kpi-sub">${m.pendingRouteMomo ? `Incl. ${money(m.pendingRouteMomo)} credit pending ack` : 'Paid to company line'}</div></div>
           </div>
 
           <div class="divider"></div>
@@ -135,7 +135,7 @@ export function renderTripsModule({ showSubTabs = true, parentTab = 'trips' } = 
             </div>
             <div>
               <label for="empRetCash">Physical cash handing over (GH₵)</label>
-              <input id="empRetCash" type="number" min="0" step="0.5" inputmode="decimal" placeholder="Expected: ${m.cashExpected}">
+              <input id="empRetCash" type="number" min="0" step="0.5" inputmode="decimal" placeholder="Expected: ${m.cashExpectedWithPending}">
             </div>
           </div>
           <div class="card-note">Once you end this trip, you can immediately start another trip if reloading at the factory.</div>
@@ -367,10 +367,41 @@ export function renderTripsModule({ showSubTabs = true, parentTab = 'trips' } = 
             }
           }
 
+          const custNameById = (cid) => state.customers.find((c) => c.id === cid)?.name || 'Unknown customer';
+          const pendingPayBlock = m.pendingRoutePayments.length
+            ? `<div style="margin:12px 0;padding:12px 14px;border-radius:10px;background:var(--warn-bg);border:1.5px solid var(--warn-border)">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+                  <strong style="color:var(--warn);font-size:13px">${icon('money', 15)} Credit Payments Reported by ${escapeHtml(t.employeeName)} (Acknowledge on Reconciliation)</strong>
+                  <span class="pill warn">${m.pendingRoutePayments.length} pending</span>
+                </div>
+                <div class="list">
+                  ${m.pendingRoutePayments
+                    .map(
+                      (p) => `<div class="list-row" style="background:var(--surface);border-radius:8px;padding:8px 10px">
+                        <div class="row-main">
+                          <div class="row-title">${escapeHtml(custNameById(p.customerId))} · <span class="${p.method === 'momo' ? 'c-momo' : 'c-cash'}">${money(p.amount)}</span> <span class="mtag ${p.method === 'momo' ? 'momo' : 'cash'}">${p.method === 'momo' ? 'MoMo' : 'Cash'}</span></div>
+                          <div class="row-meta">${fmtTime(p.ts)}${p.note ? ` · ${escapeHtml(p.note)}` : ''}</div>
+                        </div>
+                        ${
+                          PERMS.canApproveCredit(role)
+                            ? `<div style="display:flex;gap:6px;flex-wrap:wrap">
+                                <button type="button" class="btn btn-sm btn-good" data-trip-pay-ack="${escapeHtml(p.id)}">${icon('check', 13)} Acknowledge</button>
+                                <button type="button" class="btn btn-sm btn-danger" data-trip-pay-rej="${escapeHtml(p.id)}">Reject</button>
+                              </div>`
+                            : ''
+                        }
+                      </div>`
+                    )
+                    .join('')}
+                </div>
+              </div>`
+            : '';
+
           let returnBlock = '';
           if (t.status === 'active') {
             returnBlock = `
               <div class="row-meta mt-8" style="font-size:13px;color:var(--ink)">${summaryLine}</div>
+              ${pendingPayBlock}
               ${
                 isManager
                   ? `<div class="btn-row">
@@ -379,7 +410,7 @@ export function renderTripsModule({ showSubTabs = true, parentTab = 'trips' } = 
                     <div id="closeBox-${escapeHtml(t.id)}" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
                       <div class="form-row">
                         <div><label>Counted good unsold bags</label><input type="number" id="retBags-${escapeHtml(t.id)}" value="${unsoldVal}" min="0" inputmode="numeric"></div>
-                        <div><label>Physical cash counted (GH₵)</label><input type="number" id="retCash-${escapeHtml(t.id)}" value="${m.cashExpected}" min="0" step="0.5" inputmode="decimal"></div>
+                        <div><label>Physical cash counted (GH₵)</label><input type="number" id="retCash-${escapeHtml(t.id)}" value="${m.cashExpectedWithPending}" min="0" step="0.5" inputmode="decimal"></div>
                       </div>
                       <label>Explanation / discrepancy note (optional)</label>
                       <input type="text" id="retNote-${escapeHtml(t.id)}" placeholder="e.g. 2 burst bags verified at gate">
@@ -394,6 +425,7 @@ export function renderTripsModule({ showSubTabs = true, parentTab = 'trips' } = 
               : `<div class="banner good" style="margin:10px 0"><span class="banner-inner">${icon('check', 16)} Reported return matches sales log &amp; route collections.</span></div>`;
             returnBlock = `
               <div class="row-meta mt-8" style="font-size:13px;color:var(--ink)">${summaryLine}</div>
+              ${pendingPayBlock}
               ${discBanner}
               <div class="form-row">
                 <div><label>Confirmed good unsold bags</label><input type="number" id="retBags-${escapeHtml(t.id)}" value="${t.bagsReturned ?? 0}" min="0" inputmode="numeric"></div>
@@ -416,6 +448,7 @@ export function renderTripsModule({ showSubTabs = true, parentTab = 'trips' } = 
 
             returnBlock = `
               <div class="row-meta mt-8" style="font-size:13px;color:var(--ink)">${summaryLine}</div>
+              ${pendingPayBlock}
               <div class="money-line">
                 <span>Return Reconciliation</span>
                 <span style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -552,8 +585,71 @@ export function renderTripsModule({ showSubTabs = true, parentTab = 'trips' } = 
       });
     });
 
+    // Inline acknowledgement / rejection of driver-reported credit payments during trip reconciliation
+    el.querySelectorAll('[data-trip-pay-ack]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        if (!PERMS.canApproveCredit(role) || b.disabled) return;
+        const pid = b.dataset.tripPayAck;
+        const pay = state.payments.find((x) => x.id === pid);
+        if (!pay) return;
+        const cName = state.customers.find((c) => c.id === pay.customerId)?.name || 'customer';
+        if (!confirm(`Acknowledge receiving ${money(pay.amount)} (${pay.method === 'momo' ? 'MoMo' : 'Cash'}) collected from ${cName}?`)) return;
+        b.disabled = true;
+        try {
+          const ackTag = `[Acknowledged by ${state.user?.name || role} at reconciliation]`;
+          await state.db.update(TABLES.customerPayments, pid, {
+            status: 'approved',
+            note: pay.note ? `${pay.note} ${ackTag}` : ackTag,
+          });
+          await logAudit('acknowledge_credit_payment', 'customer_payments', pid, {
+            customerId: pay.customerId,
+            amount: pay.amount,
+            method: pay.method,
+            context: 'trip_reconciliation',
+          });
+          state.ownerRangeData = null;
+          showToast('Credit payment receipt acknowledged');
+          await refreshCoreData({ silent: true });
+        } catch (err) {
+          b.disabled = false;
+          showToast(describeDbError(err));
+        }
+      });
+    });
+
+    el.querySelectorAll('[data-trip-pay-rej]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        if (!PERMS.canApproveCredit(role) || b.disabled) return;
+        const pid = b.dataset.tripPayRej;
+        const pay = state.payments.find((x) => x.id === pid);
+        if (!pay) return;
+        const reason = prompt('Reason for rejecting this reported credit payment:');
+        if (reason === null) return;
+        b.disabled = true;
+        try {
+          const rejTag = `[Rejected by ${state.user?.name || role}: ${reason.trim() || 'Not received'}]`;
+          await state.db.update(TABLES.customerPayments, pid, {
+            status: 'rejected',
+            note: pay.note ? `${pay.note} ${rejTag}` : rejTag,
+          });
+          await logAudit('reject_credit_payment', 'customer_payments', pid, {
+            customerId: pay.customerId,
+            amount: pay.amount,
+            reason: reason.trim() || 'Not received',
+          });
+          state.ownerRangeData = null;
+          showToast('Reported payment rejected');
+          await refreshCoreData({ silent: true });
+        } catch (err) {
+          b.disabled = false;
+          showToast(describeDbError(err));
+        }
+      });
+    });
+
     el.querySelectorAll('[data-confirm-return]').forEach((b) => {
       b.addEventListener('click', async () => {
+        if (!PERMS.canConfirmTrips(role) || b.disabled) return;
         const tid = b.dataset.confirmReturn;
         const trip = dayTrips.find((x) => x.id === tid);
         const bagsRet = Number(el.querySelector(`#retBags-${CSS.escape(tid)}`)?.value);
@@ -563,29 +659,67 @@ export function renderTripsModule({ showSubTabs = true, parentTab = 'trips' } = 
           return showToast('Bags and cash cannot be negative');
         }
         const m = trip ? computeTripMetrics(trip, state.daySales, dayPayments, rejectedSet) : null;
+        let ackPendingNow = false;
+        if (m && m.pendingRoutePayments.length > 0) {
+          const pendTot = m.pendingRouteCash + m.pendingRouteMomo;
+          if (
+            !confirm(
+              `${trip.employeeName} reported ${m.pendingRoutePayments.length} credit payment(s) totaling ${money(pendTot)} still awaiting acknowledgement.\n\nClick OK to acknowledge receiving them now as part of this sign-off, or Cancel to review/reject them individually first.`
+            )
+          ) {
+            return;
+          }
+          ackPendingNow = true;
+        }
+        const effectiveCashExpected = m ? (ackPendingNow ? m.cashExpectedWithPending : m.cashExpected) : 0;
+        const effectiveMomo = m ? (ackPendingNow ? m.momoLogged + m.pendingRouteMomo : m.momoLogged) : 0;
         const bagDiff = m ? bagsRet - m.expectedUnsold : 0;
-        const cashDiff = m ? Math.round((cashRet - m.cashExpected) * 100) / 100 : 0;
+        const cashDiff = m ? Math.round((cashRet - effectiveCashExpected) * 100) / 100 : 0;
         if ((Math.abs(bagDiff) > 0 || Math.abs(cashDiff) > 0.01) && !note) {
           if (!confirm(`There is a discrepancy (${bagDiff} bags, ${money(cashDiff)} cash) with no note. Confirm anyway?`)) return;
         }
+        b.disabled = true;
         try {
+          if (ackPendingNow && m) {
+            const ackTag = `[Acknowledged by ${state.user?.name || role} on trip sign-off]`;
+            for (const p of m.pendingRoutePayments) {
+              await state.db.update(TABLES.customerPayments, p.id, {
+                status: 'approved',
+                note: p.note ? `${p.note} ${ackTag}` : ackTag,
+              });
+              await logAudit('acknowledge_credit_payment', 'customer_payments', p.id, {
+                customerId: p.customerId,
+                amount: p.amount,
+                method: p.method,
+                tripId: tid,
+              });
+            }
+          }
           await state.db.update(TABLES.trips, tid, {
             status: 'ended',
             endedAt: trip?.endedAt || Date.now(),
             bagsReturned: bagsRet,
             cashReturned: cashRet,
-            momoReturned: m ? m.momoLogged : 0,
+            momoReturned: effectiveMomo,
             returnStatus: 'confirmed',
             returnConfirmedBy: role,
             returnConfirmedByName: state.user?.name || role,
             returnConfirmedAt: Date.now(),
             discrepancyNote: note || null,
           });
-          await logAudit('confirm_return', 'trips', tid, { bagsReturned: bagsRet, cashReturned: cashRet, bagDiff, cashDiff, note });
-          showToast('Trip return signed off');
+          await logAudit('confirm_return', 'trips', tid, {
+            bagsReturned: bagsRet,
+            cashReturned: cashRet,
+            bagDiff,
+            cashDiff,
+            acknowledgedPayments: ackPendingNow ? m.pendingRoutePayments.length : 0,
+            note,
+          });
+          showToast(ackPendingNow ? 'Trip signed off & credit collections acknowledged' : 'Trip return signed off');
           state.ownerRangeData = null;
           await refreshCoreData({ silent: true });
         } catch (err) {
+          b.disabled = false;
           showToast(describeDbError(err));
         }
       });

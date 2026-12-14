@@ -100,7 +100,9 @@ function setupIdleLock() {
 function getTabBadge(tabKey, role) {
   const day = state.currentDate;
   if (tabKey === 'credit' && role !== 'employee') {
-    return state.credits.filter((c) => c.status === 'pending').length;
+    const pendCr = state.credits.filter((c) => c.status === 'pending').length;
+    const pendPay = state.payments.filter((p) => p.status === 'pending').length;
+    return pendCr + pendPay;
   }
   if (tabKey === 'customers' && role !== 'employee') {
     return state.customers.filter((c) => c.status === 'pending').length;

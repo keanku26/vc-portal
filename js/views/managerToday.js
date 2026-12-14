@@ -25,6 +25,7 @@ export function renderManagerToday() {
   const stockSum = computeStockSummary(state.allStockTx, state.allTrips, state.dayEmployees, day, day);
   const activeTrucks = todayTrips.filter((t) => t.status === 'active');
   const pendingCredits = state.credits.filter((c) => c.status === 'pending');
+  const pendingPayments = state.payments.filter((p) => p.status === 'pending');
   const pendingCustomers = state.customers.filter((c) => c.status === 'pending');
 
   const alerts = buildAlerts({
@@ -33,6 +34,7 @@ export function renderManagerToday() {
     todayPayments,
     todayStockTx,
     pendingCredits,
+    pendingPayments,
     pendingCustomers,
     rejectedSaleIds: rejectedSet,
     role: 'manager',
@@ -93,8 +95,8 @@ export function renderManagerToday() {
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Pending Reviews</div>
-        <div class="kpi-value ${pendingCredits.length + pendingCustomers.length > 0 ? 'warn' : 'good'}">${pendingCredits.length + pendingCustomers.length}</div>
-        <div class="kpi-sub">${pendingCredits.length} credit · ${pendingCustomers.length} customer</div>
+        <div class="kpi-value ${pendingCredits.length + pendingPayments.length + pendingCustomers.length > 0 ? 'warn' : 'good'}">${pendingCredits.length + pendingPayments.length + pendingCustomers.length}</div>
+        <div class="kpi-sub">${pendingCredits.length} credit · ${pendingPayments.length} payment${pendingPayments.length === 1 ? '' : 's'} · ${pendingCustomers.length} customer</div>
       </div>
     </div>
 

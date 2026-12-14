@@ -311,12 +311,16 @@ export function buildCustomerPurchaseRanking(customers = [], sales = [], credits
   return Array.from(byId.values()).sort((a, b) => b.totalSpent - a.totalSpent || b.totalBags - a.totalBags);
 }
 
+export function isPaymentConfirmed(p) {
+  return !!p && p.status !== 'rejected' && p.status !== 'pending';
+}
+
 export function summarizePayments(payments = []) {
   let total = 0;
   let cash = 0;
   let momo = 0;
   payments.forEach((p) => {
-    if (p.status === 'rejected') return;
+    if (!isPaymentConfirmed(p)) return;
     const amt = Number(p.amount) || 0;
     total += amt;
     if (p.method === 'momo') momo += amt;
@@ -482,7 +486,7 @@ export function computeCustomerBalance(customerId, creditTransactions = [], cust
     .filter((c) => c.customerId === customerId && c.status === 'approved')
     .reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
   const validPayments = customerPayments
-    .filter((p) => p.customerId === customerId && p.status !== 'rejected')
+    .filter((p) => p.customerId === customerId && isPaymentConfirmed(p))
     .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
   return Math.round((approvedCredits - validPayments) * 100) / 100;
 }
@@ -505,7 +509,7 @@ export function computeCreditAging(customers = [], credits = [], payments = [], 
       .filter((x) => x.customerId === c.id && x.status === 'approved')
       .sort((a, b) => (a.ts || 0) - (b.ts || 0));
     let paidLeft = payments
-      .filter((p) => p.customerId === c.id && p.status !== 'rejected')
+      .filter((p) => p.customerId === c.id && isPaymentConfirmed(p))
       .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
 
     let custOldest = 0;
@@ -550,13 +554,25 @@ export function computeCreditAging(customers = [], credits = [], payments = [], 
 export function computeTripMetrics(trip, sales = [], payments = [], rejectedSaleIds = null) {
   const tripSales = sales.filter((s) => s.tripId === trip.id);
   const tSales = summarizeSales(tripSales, rejectedSaleIds);
-  const routePayments = payments.filter((p) => p.tripId === trip.id && p.status !== 'rejected');
+  const empSlug = slugify(trip.employeeName || trip.employeeId || '');
+  const matchingRoutePay = payments.filter(
+    (p) => p.tripId === trip.id || (!p.tripId && p.collectedById && p.collectedById === empSlug)
+  );
+  const routePayments = matchingRoutePay.filter((p) => isPaymentConfirmed(p));
+  const pendingRoutePayments = matchingRoutePay.filter((p) => p.status === 'pending');
   const routePay = summarizePayments(routePayments);
+  const pendingRouteCash = pendingRoutePayments
+    .filter((p) => p.method !== 'momo')
+    .reduce((a, p) => a + (Number(p.amount) || 0), 0);
+  const pendingRouteMomo = pendingRoutePayments
+    .filter((p) => p.method === 'momo')
+    .reduce((a, p) => a + (Number(p.amount) || 0), 0);
 
   const bagsLoaded = Number(trip.bagsLoaded) || 0;
   // Good sellable bags expected back on the truck = Loaded - Sold - Free - Damaged/Replaced
   const expectedUnsold = bagsLoaded - tSales.bags - tSales.free - tSales.damaged;
   const cashExpected = Math.round((tSales.cash + routePay.cash) * 100) / 100;
+  const cashExpectedWithPending = Math.round((cashExpected + pendingRouteCash) * 100) / 100;
   const momoLogged = Math.round((tSales.momo + routePay.momo) * 100) / 100;
 
   const hasReturn = trip.bagsReturned != null;
@@ -583,8 +599,12 @@ export function computeTripMetrics(trip, sales = [], payments = [], rejectedSale
     creditSales: tSales.credit,
     routeCashCollections: routePay.cash,
     routeMomoCollections: routePay.momo,
+    pendingRoutePayments,
+    pendingRouteCash: Math.round(pendingRouteCash * 100) / 100,
+    pendingRouteMomo: Math.round(pendingRouteMomo * 100) / 100,
     expectedUnsold,
     cashExpected,
+    cashExpectedWithPending,
     momoLogged,
     bagsReturned,
     cashReturned,
@@ -845,6 +865,7 @@ export function buildAlerts({
   todayPayments = [],
   todayStockTx = [],
   pendingCredits = [],
+  pendingPayments = [],
   pendingCustomers = [],
   creditAging = null,
   targetProgress = null,
@@ -918,6 +939,18 @@ export function buildAlerts({
       title: `${pendingCredits.length} credit sale${pendingCredits.length > 1 ? 's' : ''} waiting review`,
       what: `GH₵ ${Math.round(pendAmt).toLocaleString()} in unapproved field credit does not count in Outstanding until reviewed.`,
       action: 'Approve or reject in Credit',
+      owner: 'Manager / Owner',
+      nav: 'credit',
+    });
+  }
+
+  if (pendingPayments.length > 0) {
+    const payAmt = pendingPayments.reduce((a, p) => a + (Number(p.amount) || 0), 0);
+    alerts.push({
+      severity: 'warn',
+      title: `${pendingPayments.length} credit payment${pendingPayments.length > 1 ? 's' : ''} awaiting acknowledgement`,
+      what: `GH₵ ${Math.round(payAmt).toLocaleString()} reported collected by field staff — customer balances stay unchanged until acknowledged.`,
+      action: 'Acknowledge during trip reconciliation or in Credit',
       owner: 'Manager / Owner',
       nav: 'credit',
     });

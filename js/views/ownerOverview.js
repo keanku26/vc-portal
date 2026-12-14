@@ -219,6 +219,7 @@ export function renderOwnerOverview() {
   const todayStockTx = state.allStockTx.filter((x) => x.date === today);
   const todayPayments = filterPaymentsByDay(state.payments, today, today);
   const pendingCredits = state.credits.filter((c) => c.status === 'pending');
+  const pendingPayments = state.payments.filter((p) => p.status === 'pending');
   const pendingCustomers = state.customers.filter((c) => c.status === 'pending');
 
   const alerts = buildAlerts({
@@ -227,6 +228,7 @@ export function renderOwnerOverview() {
     todayPayments,
     todayStockTx,
     pendingCredits,
+    pendingPayments,
     pendingCustomers,
     creditAging,
     targetProgress: targetProg,

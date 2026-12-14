@@ -7,7 +7,7 @@
 
 import { describeDbError, TABLES } from '../api/supabase.js';
 import { icon } from '../icons.js';
-import { buildRejectedSaleSet, computePL, computeTripMetrics } from '../state/metrics.js';
+import { buildRejectedSaleSet, computePL, computeTripMetrics, isPaymentConfirmed } from '../state/metrics.js';
 import { effectiveRole, refreshCoreData, setTab, state } from '../state/store.js';
 import { downloadCsv, escapeHtml, fmtDateLabel, fmtTime, money, showToast, slugify } from '../utils.js';
 
@@ -16,7 +16,7 @@ export function renderFinanceModule() {
   const day = state.currentDate;
   const rejectedSet = buildRejectedSaleSet(state.credits);
 
-  const dayPayments = state.payments
+  const allDayPayments = state.payments
     .filter((p) => {
       if (p.status === 'rejected' || !p.ts) return false;
       const d = new Date(p.ts);
@@ -24,6 +24,8 @@ export function renderFinanceModule() {
       return pDay === day;
     })
     .sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  const dayPayments = allDayPayments.filter((p) => isPaymentConfirmed(p));
+  const pendingDayPayments = allDayPayments.filter((p) => p.status === 'pending');
 
   const pl = computePL(state.daySales, state.dayExpenses, dayPayments, rejectedSet);
   const dayTrips = state.allTrips.filter((t) => t.date === day);
@@ -112,6 +114,13 @@ export function renderFinanceModule() {
           <h3>${icon('credit', 18)} Customer Debt Collections Trail</h3>
           <span class="pill good">${money(pl.collections.total)}</span>
         </div>
+        ${
+          pendingDayPayments.length
+            ? `<div class="banner warn" style="margin-bottom:12px">
+                <span>⏳ <strong>${pendingDayPayments.length} reported field collection${pendingDayPayments.length === 1 ? '' : 's'}</strong> (${money(pendingDayPayments.reduce((a, p) => a + (Number(p.amount) || 0), 0))}) awaiting Manager/Owner acknowledgement in <strong>Trips</strong> or <strong>Credit</strong>.</span>
+              </div>`
+            : ''
+        }
         <div class="list">
           ${
             dayPayments.length
