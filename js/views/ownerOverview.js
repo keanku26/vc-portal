@@ -397,12 +397,12 @@ export function renderOwnerOverview() {
                     <div class="truck-metric"><div class="tm-lbl">Loaded</div><div class="tm-val">${fmtNum(m.bagsLoaded)}</div></div>
                     <div class="truck-metric"><div class="tm-lbl">Sold</div><div class="tm-val" style="color:var(--good)">${fmtNum(m.bagsSold)}</div></div>
                     <div class="truck-metric"><div class="tm-lbl">Unsold</div><div class="tm-val" style="color:var(--brand-dark)">${fmtNum(Math.max(0, m.expectedUnsold))}</div></div>
-                    <div class="truck-metric">
+                    <div class="truck-metric span-all">
                       <div class="tm-lbl"><span style="color:var(--cash)">Cash</span> / <span style="color:var(--momo)">MoMo</span></div>
-                      <div class="tm-val" style="font-size:13.5px;white-space:nowrap">
-                        <span style="color:var(--cash)">${money(m.cashExpected)}</span>
-                        <span style="color:var(--muted);margin:0 3px">/</span>
-                        <span style="color:var(--momo)">${money(m.momoLogged)}</span>
+                      <div class="tm-val">
+                        <span class="tm-amt" style="color:var(--cash)">${money(m.cashExpected)}</span>
+                        <span style="color:var(--muted)">/</span>
+                        <span class="tm-amt" style="color:var(--momo)">${money(m.momoLogged)}</span>
                       </div>
                     </div>
                   </div>
