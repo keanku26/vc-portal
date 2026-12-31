@@ -164,7 +164,7 @@ function renderChrome() {
 
   if (dayStrip) {
     const showDateStrip =
-      PERMS.canChangeDate(role) && !['overview', 'pl', 'customers', 'credit', 'ledger', 'admin'].includes(state.activeTab);
+      PERMS.canChangeDate(role) && !['pl', 'customers', 'credit', 'ledger', 'admin'].includes(state.activeTab);
     dayStrip.style.display = showDateStrip ? 'flex' : 'none';
   }
   if (dayInput && document.activeElement !== dayInput && dayInput.value !== state.currentDate) {

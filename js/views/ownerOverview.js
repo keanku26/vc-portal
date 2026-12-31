@@ -69,7 +69,10 @@ function filterPaymentsByDay(rows, from, to) {
 }
 
 export function renderOwnerOverview() {
-  const today = todayStr();
+  const actualToday = todayStr();
+  const today = state.currentDate || actualToday;
+  const isPastView = today !== actualToday;
+  const dayRowLbl = isPastView ? fmtShortDate(today) : 'Today';
   const range = getPeriodRange(state.periodKey, state.customFrom, state.customTo, today);
   const prevRange = getPreviousPeriodRange(state.periodKey, range);
   const need = getRequiredFetchWindow(today, state.periodKey, range, prevRange);
@@ -98,7 +101,7 @@ export function renderOwnerOverview() {
     <div class="page-head">
       <div>
         <h2>Owner Dashboard</h2>
-        <div class="page-sub">${escapeHtml(state.settings.companyName)} · Live business overview as of ${fmtDateLabel(today)}</div>
+        <div class="page-sub">${escapeHtml(state.settings.companyName)} · ${isPastView ? `Historical snapshot for ${fmtDateLabel(today)}` : `Live business overview as of ${fmtDateLabel(today)}`}</div>
       </div>
       <div class="head-actions">
         <button type="button" class="btn btn-sm btn-primary" id="ovQuickExpense">${icon('plus', 14)} Log Expense</button>
@@ -196,8 +199,8 @@ export function renderOwnerOverview() {
       )
     : null;
 
-  // Credit aging (live snapshot across all customers)
-  const creditAging = computeCreditAging(state.customers, state.credits, state.payments, today);
+  // Credit aging (always live snapshot across all customers as of actual today)
+  const creditAging = computeCreditAging(state.customers, state.credits, state.payments, actualToday);
 
   // Target progress for active period
   const targets = state.settings.targets || {};
@@ -246,10 +249,10 @@ export function renderOwnerOverview() {
           <span class="kpi-label">${icon('sales', 14)} Revenue</span>
           <span class="pill brand">${fmtNum(sYtd.bags)} bags YTD</span>
         </div>
-        <div class="glance-row"><span class="g-lbl">Today</span><span class="g-val">${money(sToday.netSales)}<span class="g-sub">${fmtNum(sToday.bags)} bags</span></span></div>
+        <div class="glance-row"><span class="g-lbl">${escapeHtml(dayRowLbl)}</span><span class="g-val">${money(sToday.netSales)}<span class="g-sub">${fmtNum(sToday.bags)} bags</span></span></div>
         <div class="glance-row"><span class="g-lbl">This Week</span><span class="g-val">${money(sWeek.netSales)}<span class="g-sub">${fmtNum(sWeek.bags)} bags</span></span></div>
         <div class="glance-row"><span class="g-lbl">This Month</span><span class="g-val">${money(sMonth.netSales)}<span class="g-sub">${fmtNum(sMonth.bags)} bags</span></span></div>
-        <div class="glance-row"><span class="g-lbl">YTD</span><span class="g-val" style="color:var(--brand-dark)">${money(sYtd.netSales)}</span></div>
+        <div class="glance-row"><span class="g-lbl">YTD (${today.slice(0, 4)})</span><span class="g-val" style="color:var(--brand-dark)">${money(sYtd.netSales)}</span></div>
       </div>
 
       <!-- 2. Expense Container -->
@@ -258,10 +261,10 @@ export function renderOwnerOverview() {
           <span class="kpi-label">${icon('expense', 14)} Expenses</span>
           <span class="pill">Prod + Sales</span>
         </div>
-        <div class="glance-row"><span class="g-lbl">Today</span><span class="g-val">${money(eToday.total)}</span></div>
+        <div class="glance-row"><span class="g-lbl">${escapeHtml(dayRowLbl)}</span><span class="g-val">${money(eToday.total)}</span></div>
         <div class="glance-row"><span class="g-lbl">This Week</span><span class="g-val">${money(eWeek.total)}</span></div>
         <div class="glance-row"><span class="g-lbl">This Month</span><span class="g-val">${money(eMonth.total)}</span></div>
-        <div class="glance-row"><span class="g-lbl">YTD</span><span class="g-val" style="color:var(--expense)">${money(eYtd.total)}</span></div>
+        <div class="glance-row"><span class="g-lbl">YTD (${today.slice(0, 4)})</span><span class="g-val" style="color:var(--expense)">${money(eYtd.total)}</span></div>
       </div>
 
       <!-- 3. Net Profit Container (Exact same Today / Week / Month / YTD pattern) -->
@@ -270,10 +273,10 @@ export function renderOwnerOverview() {
           <span class="kpi-label">${icon('chart', 14)} Net Profit</span>
           <span class="pill ${pYtd >= 0 ? 'good' : 'bad'}">${ytdMarginPct != null ? `${ytdMarginPct.toFixed(1)}% YTD` : '—'}</span>
         </div>
-        <div class="glance-row"><span class="g-lbl">Today</span><span class="g-val" style="color:${pToday >= 0 ? 'var(--good)' : 'var(--bad)'}">${money(pToday)}</span></div>
+        <div class="glance-row"><span class="g-lbl">${escapeHtml(dayRowLbl)}</span><span class="g-val" style="color:${pToday >= 0 ? 'var(--good)' : 'var(--bad)'}">${money(pToday)}</span></div>
         <div class="glance-row"><span class="g-lbl">This Week</span><span class="g-val" style="color:${pWeek >= 0 ? 'var(--good)' : 'var(--bad)'}">${money(pWeek)}</span></div>
         <div class="glance-row"><span class="g-lbl">This Month</span><span class="g-val" style="color:${pMonth >= 0 ? 'var(--good)' : 'var(--bad)'}">${money(pMonth)}</span></div>
-        <div class="glance-row"><span class="g-lbl">YTD</span><span class="g-val" style="color:${pYtd >= 0 ? 'var(--good)' : 'var(--bad)'}">${money(pYtd)}</span></div>
+        <div class="glance-row"><span class="g-lbl">YTD (${today.slice(0, 4)})</span><span class="g-val" style="color:${pYtd >= 0 ? 'var(--good)' : 'var(--bad)'}">${money(pYtd)}</span></div>
       </div>
 
       <!-- 4. Custom Date Toggle Container -->
@@ -347,8 +350,8 @@ export function renderOwnerOverview() {
       </div>`
     : `<div class="banner good"><span class="banner-inner">${icon('check', 16)} Operations healthy today — no shortfalls or pending approvals.</span></div>`;
 
-  // ----- Live Field Pulse (Clean, Full-Width Structured Truck Cards) -----
-  const activeTrucks = todayTrips.filter((t) => t.status === 'active');
+  // ----- Live Field Pulse (Active Today, or All Trips for a Selected Past Day) -----
+  const activeTrucks = isPastView ? todayTrips : todayTrips.filter((t) => t.status === 'active');
   const cleanRouteLabel = (rid, fallbackArea) => {
     const r = state.routes.find((x) => x.id === rid);
     if (!r) return fallbackArea || 'Route unassigned';
@@ -358,8 +361,8 @@ export function renderOwnerOverview() {
   const fieldPulseHtml = `
     <div class="card">
       <div class="card-head">
-        <h3>${icon('truck', 18)} Active Trucks on the Road Today</h3>
-        <span class="pill ${activeTrucks.length ? 'good' : ''}">${activeTrucks.length} truck${activeTrucks.length === 1 ? '' : 's'} active</span>
+        <h3>${icon('truck', 18)} ${isPastView ? `Trucks &amp; Trips on ${fmtDateLabel(today)}` : 'Active Trucks on the Road Today'}</h3>
+        <span class="pill ${activeTrucks.length ? 'good' : ''}">${activeTrucks.length} ${isPastView ? `trip${activeTrucks.length === 1 ? '' : 's'}` : `truck${activeTrucks.length === 1 ? '' : 's'} active`}</span>
       </div>
       ${
         activeTrucks.length
@@ -368,6 +371,8 @@ export function renderOwnerOverview() {
                 const m = computeTripMetrics(t, state.daySales, todayPayments, rejectedSet);
                 const soldPct = m.bagsLoaded > 0 ? Math.min(100, Math.round((m.bagsSold / m.bagsLoaded) * 100)) : 0;
                 const rLbl = cleanRouteLabel(t.routeId, t.area);
+                const badgeCls = t.status === 'ended' ? 'brand' : t.loadStatus === 'confirmed' ? 'good' : 'warn';
+                const badgeLbl = t.status === 'ended' ? 'Trip Ended' : t.loadStatus === 'confirmed' ? 'Load Confirmed' : 'Load Pending';
                 return `<div class="truck-card">
                   <div class="truck-card-top">
                     <div>
@@ -377,7 +382,7 @@ export function renderOwnerOverview() {
                       </div>
                       <div class="row-meta" style="margin-top:3px">${icon('route', 13)} ${escapeHtml(rLbl)} · Last sale: ${timeAgo(m.lastSaleTs)}</div>
                     </div>
-                    <span class="pill ${t.loadStatus === 'confirmed' ? 'good' : 'warn'}">${t.loadStatus === 'confirmed' ? 'Load Confirmed' : 'Load Pending'}</span>
+                    <span class="pill ${badgeCls}">${badgeLbl}</span>
                   </div>
 
                   <div>
