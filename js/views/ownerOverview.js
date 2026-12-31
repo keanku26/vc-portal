@@ -24,6 +24,7 @@ import { loadOwnerAnalytics, notify, setTab, state } from '../state/store.js';
 let glanceCustomOpen = false;
 let glanceCustomFrom = '';
 let glanceCustomTo = '';
+let driverSortKey = 'revenue'; // 'revenue' | 'bags' | 'cash' | 'trips' | 'name'
 import {
   addDays,
   downloadCsv,
@@ -699,22 +700,38 @@ export function renderOwnerOverview() {
 
   // ----- Section G: Driver, Employee & Trip Performance -----
   const drivers = buildDriverPerformance(pTrips, pSales, pPayments, rejectedSet);
-  const filteredDrivers =
-    state.driverFilter === 'all' ? drivers : drivers.filter((d) => d.id === state.driverFilter);
+  const filteredDrivers = (
+    state.driverFilter === 'all' ? [...drivers] : drivers.filter((d) => d.id === state.driverFilter)
+  ).sort((a, b) => {
+    if (driverSortKey === 'bags') return b.bagsSold - a.bagsSold || b.revenue - a.revenue;
+    if (driverSortKey === 'cash') return b.cashExpected - a.cashExpected || b.revenue - a.revenue;
+    if (driverSortKey === 'trips') return b.trips - a.trips || b.revenue - a.revenue;
+    if (driverSortKey === 'name') return a.name.localeCompare(b.name);
+    return b.revenue - a.revenue || b.bagsSold - a.bagsSold;
+  });
 
   const sectionG = `
     <div class="card">
       <div class="card-head">
         <h3>Driver, Employee &amp; Trip Performance</h3>
-        <select id="ovDriverFilter" style="width:auto;height:34px;font-size:12.5px;padding:4px 10px">
-          <option value="all">All drivers (${drivers.length})</option>
-          ${drivers
-            .map(
-              (d) =>
-                `<option value="${escapeHtml(d.id)}" ${state.driverFilter === d.id ? 'selected' : ''}>${escapeHtml(d.name)}</option>`
-            )
-            .join('')}
-        </select>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <select id="ovDriverSort" style="width:auto;height:34px;font-size:12.5px;padding:4px 10px" aria-label="Sort drivers">
+            <option value="revenue" ${driverSortKey === 'revenue' ? 'selected' : ''}>Sort: Highest Revenue</option>
+            <option value="bags" ${driverSortKey === 'bags' ? 'selected' : ''}>Sort: Most Bags Sold</option>
+            <option value="cash" ${driverSortKey === 'cash' ? 'selected' : ''}>Sort: Most Cash</option>
+            <option value="trips" ${driverSortKey === 'trips' ? 'selected' : ''}>Sort: Most Trips</option>
+            <option value="name" ${driverSortKey === 'name' ? 'selected' : ''}>Sort: Name (A–Z)</option>
+          </select>
+          <select id="ovDriverFilter" style="width:auto;height:34px;font-size:12.5px;padding:4px 10px" aria-label="Filter driver">
+            <option value="all">All drivers (${drivers.length})</option>
+            ${drivers
+              .map(
+                (d) =>
+                  `<option value="${escapeHtml(d.id)}" ${state.driverFilter === d.id ? 'selected' : ''}>${escapeHtml(d.name)}</option>`
+              )
+              .join('')}
+          </select>
+        </div>
       </div>
       ${
         filteredDrivers.length
@@ -818,6 +835,13 @@ export function renderOwnerOverview() {
     if (drvSel) {
       drvSel.addEventListener('change', () => {
         state.driverFilter = drvSel.value;
+        notify();
+      });
+    }
+    const drvSort = el.querySelector('#ovDriverSort');
+    if (drvSort) {
+      drvSort.addEventListener('change', () => {
+        driverSortKey = drvSort.value;
         notify();
       });
     }

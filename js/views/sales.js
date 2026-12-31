@@ -13,6 +13,7 @@ import {
   currentEmployeeSlug,
   effectiveRole,
   logAudit,
+  notify,
   recordSaleWithOfflineSupport,
   refreshCoreData,
   state,
@@ -23,18 +24,75 @@ let selectedPrice = null;
 let isCustomPrice = false;
 let selectedPay = null;
 let selectedProduct = 'sachet';
+let selectedSellerFilter = 'all'; // 'all' | seller slug (Owner & Manager only)
+let sellerSummarySort = 'revenue'; // 'revenue' | 'bags' | 'cash' | 'name'
+let salesListSort = 'newest'; // 'newest' | 'amount' | 'bags' | 'seller'
 
 export function renderSalesModule() {
   const role = effectiveRole();
+  const isSupervisor = role !== 'employee';
   const mySlug = currentEmployeeSlug();
   const myName = state.user?.name || state.user?.username || 'Employee';
   const day = state.currentDate;
   const rejectedSet = buildRejectedSaleSet(state.credits);
 
-  const visibleSales =
+  // Build per-seller summaries for Owner & Manager filtering & comparison
+  const sellerMap = new Map();
+  if (isSupervisor) {
+    (state.roster || [])
+      .filter((r) => r.active !== false && r.role !== 'production' && r.role !== 'owner')
+      .forEach((r) => {
+        const sl = slugify(r.name || r.id);
+        if (!sellerMap.has(sl)) sellerMap.set(sl, { slug: sl, name: r.name, sales: [] });
+      });
+    state.daySales.forEach((s) => {
+      const nm = (s.employeeName || 'Unassigned').trim();
+      const sl = slugify(nm);
+      if (!sellerMap.has(sl)) sellerMap.set(sl, { slug: sl, name: nm, sales: [] });
+      sellerMap.get(sl).sales.push(s);
+    });
+  }
+
+  const sellerSummaries = Array.from(sellerMap.values())
+    .map((entry) => {
+      const sum = summarizeSales(entry.sales, rejectedSet);
+      return {
+        slug: entry.slug,
+        name: entry.name,
+        entries: entry.sales.length,
+        ...sum,
+      };
+    })
+    .filter((x) => x.entries > 0 || x.slug === selectedSellerFilter);
+
+  sellerSummaries.sort((a, b) => {
+    if (sellerSummarySort === 'bags') return b.bags - a.bags || b.netSales - a.netSales;
+    if (sellerSummarySort === 'cash') return b.cash - a.cash || b.netSales - a.netSales;
+    if (sellerSummarySort === 'name') return a.name.localeCompare(b.name);
+    return b.netSales - a.netSales || b.bags - a.bags;
+  });
+
+  const activeSellerObj =
+    isSupervisor && selectedSellerFilter !== 'all'
+      ? sellerMap.get(selectedSellerFilter) || sellerSummaries.find((x) => x.slug === selectedSellerFilter) || null
+      : null;
+
+  const baseSales =
     role === 'employee'
       ? state.daySales.filter((s) => slugify(s.employeeName || '') === mySlug)
-      : state.daySales;
+      : selectedSellerFilter === 'all'
+        ? state.daySales
+        : state.daySales.filter((s) => slugify((s.employeeName || 'Unassigned').trim()) === selectedSellerFilter);
+
+  const visibleSales = [...baseSales].sort((a, b) => {
+    if (salesListSort === 'amount') return (Number(b.amount) || 0) - (Number(a.amount) || 0) || (b.ts || 0) - (a.ts || 0);
+    if (salesListSort === 'bags') return (Number(b.bags) || 0) - (Number(a.bags) || 0) || (b.ts || 0) - (a.ts || 0);
+    if (salesListSort === 'seller') {
+      const cmp = String(a.employeeName || '').localeCompare(String(b.employeeName || ''));
+      return cmp !== 0 ? cmp : (b.ts || 0) - (a.ts || 0);
+    }
+    return (b.ts || 0) - (a.ts || 0);
+  });
 
   const totals = summarizeSales(visibleSales, rejectedSet);
   const prices = state.settings.prices || [7, 7.5, 8];
@@ -191,22 +249,98 @@ export function renderSalesModule() {
     </div>
   `;
 
+  const sellerFilterBar =
+    isSupervisor
+      ? `<div class="card" style="padding:14px 18px;margin-bottom:18px;border-color:color-mix(in srgb, var(--brand) 28%, var(--line))">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+            <div style="font-size:13px;font-weight:800;color:var(--ink)">Filter by Field Seller</div>
+            ${selectedSellerFilter !== 'all' ? '<button type="button" class="btn btn-sm" id="salesResetSeller">Show All Sellers</button>' : `<span class="small">${sellerSummaries.length} seller${sellerSummaries.length === 1 ? '' : 's'} with sales on this day</span>`}
+          </div>
+          <div class="period-bar" style="margin-bottom:0">
+            <button type="button" class="chip ${selectedSellerFilter === 'all' ? 'active' : ''}" data-sale-seller="all">All Sellers (${state.daySales.length})</button>
+            ${sellerSummaries
+              .map(
+                (x) =>
+                  `<button type="button" class="chip ${selectedSellerFilter === x.slug ? 'active' : ''}" data-sale-seller="${escapeHtml(x.slug)}">${escapeHtml(x.name)} · ${fmtNum(x.bags)}b</button>`
+              )
+              .join('')}
+          </div>
+        </div>`
+      : '';
+
+  const sellerBreakdownCard =
+    isSupervisor && selectedSellerFilter === 'all' && sellerSummaries.length > 0
+      ? `<div class="card">
+          <div class="card-head">
+            <h3>${icon('customers', 18)} Sales by Field Seller (${fmtDateLabel(day)})</h3>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <span class="small" style="font-weight:600">Sort by:</span>
+              <select id="salesSellerSort" style="width:auto;height:34px;font-size:12.5px;padding:4px 10px">
+                <option value="revenue" ${sellerSummarySort === 'revenue' ? 'selected' : ''}>Highest Revenue</option>
+                <option value="bags" ${sellerSummarySort === 'bags' ? 'selected' : ''}>Most Bags</option>
+                <option value="cash" ${sellerSummarySort === 'cash' ? 'selected' : ''}>Most Cash</option>
+                <option value="name" ${sellerSummarySort === 'name' ? 'selected' : ''}>Name (A–Z)</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-wrap"><table class="data-table">
+            <thead>
+              <tr>
+                <th>Field Seller</th>
+                <th class="num">Sales</th>
+                <th class="num">Bags</th>
+                <th class="num">Cash</th>
+                <th class="num">MoMo</th>
+                <th class="num">Credit</th>
+                <th class="num">Free / Dmg</th>
+                <th class="num">Total Value</th>
+                <th class="num"></th>
+              </tr>
+            </thead>
+            <tbody>
+              ${sellerSummaries
+                .map(
+                  (x) => `<tr style="cursor:pointer" data-sale-seller-row="${escapeHtml(x.slug)}">
+                    <td><strong>${escapeHtml(x.name)}</strong></td>
+                    <td class="num">${x.entries}</td>
+                    <td class="num"><strong class="c-sold">${fmtNum(x.bags)}</strong></td>
+                    <td class="num"><span class="c-cash">${money(x.cash)}</span></td>
+                    <td class="num"><span class="c-momo">${money(x.momo)}</span></td>
+                    <td class="num"><span class="c-credit">${money(x.credit)}</span></td>
+                    <td class="num"><span class="c-free">${fmtNum(x.free)}</span> / <span class="c-damage">${fmtNum(x.damaged)}</span></td>
+                    <td class="num"><strong>${money(x.netSales)}</strong></td>
+                    <td class="num"><button type="button" class="btn btn-sm" data-sale-seller="${escapeHtml(x.slug)}">Inspect →</button></td>
+                  </tr>`
+                )
+                .join('')}
+            </tbody>
+          </table></div>
+        </div>`
+      : '';
+
   const html = `
     <div class="page-head">
       <div>
         <h2>Sales</h2>
-        <div class="page-sub">${role === 'employee' ? `Your sales · ${fmtDateLabel(day)}` : `All recorded sales · ${fmtDateLabel(day)}`}</div>
+        <div class="page-sub">${
+          role === 'employee'
+            ? `Your sales · ${fmtDateLabel(day)}`
+            : activeSellerObj
+              ? `Filtered to ${escapeHtml(activeSellerObj.name)} · ${fmtDateLabel(day)}`
+              : `All recorded sales · ${fmtDateLabel(day)}`
+        }</div>
       </div>
       <span class="pill">${visibleSales.length} entr${visibleSales.length === 1 ? 'y' : 'ies'}</span>
     </div>
 
     ${confirmBanner}
     ${noTripWarn}
+    ${sellerFilterBar}
 
     <!-- Redesigned 3-Card Sales Summary: Bags Sold | Sales Value (with Cash/MoMo/Credit inside) | Collected (Cash + MoMo) -->
     <div class="grid-3" style="margin-bottom:20px">
       <div class="kpi-card">
-        <div class="kpi-label">${icon('sales', 14)} Bags Sold</div>
+        <div class="kpi-label">${icon('sales', 14)} Bags Sold${activeSellerObj ? ` · ${escapeHtml(activeSellerObj.name)}` : ''}</div>
         <div class="kpi-value brand">${fmtNum(totals.bags)}</div>
         <div class="tag-row" style="margin-top:10px">
           <span class="mtag free">Free: ${fmtNum(totals.free)}</span>
@@ -237,19 +371,28 @@ export function renderSalesModule() {
     </div>
 
     ${formCard}
+    ${sellerBreakdownCard}
 
     ${freeAndDamagedSection}
 
     <div class="card">
       <div class="card-head">
-        <h3>Recent Sales (${fmtDateLabel(day)})</h3>
-        <span class="pill">${visibleSales.length}</span>
+        <h3>Recent Sales${activeSellerObj ? ` · ${escapeHtml(activeSellerObj.name)}` : ''} (${fmtDateLabel(day)})</h3>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <select id="salesListSort" style="width:auto;height:34px;font-size:12.5px;padding:4px 10px" aria-label="Sort sales list">
+            <option value="newest" ${salesListSort === 'newest' ? 'selected' : ''}>Newest first</option>
+            <option value="amount" ${salesListSort === 'amount' ? 'selected' : ''}>Highest amount</option>
+            <option value="bags" ${salesListSort === 'bags' ? 'selected' : ''}>Most bags</option>
+            ${isSupervisor ? `<option value="seller" ${salesListSort === 'seller' ? 'selected' : ''}>By field seller (A–Z)</option>` : ''}
+          </select>
+          <span class="pill">${visibleSales.length}</span>
+        </div>
       </div>
       <div class="list">
         ${
           visibleSales.length
             ? visibleSales
-                .slice(0, 50)
+                .slice(0, 200)
                 .map((s) => {
                   const rejected = s.creditStatus === 'rejected' || rejectedSet.has(s.id);
                   const payLbl = s.paymentType === 'cash' ? 'Cash' : s.paymentType === 'momo' ? 'MoMo' : 'Credit';
@@ -278,6 +421,32 @@ export function renderSalesModule() {
   `;
 
   function wire(el) {
+    el.querySelectorAll('[data-sale-seller]').forEach((b) => {
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        selectedSellerFilter = b.dataset.saleSeller || 'all';
+        notify();
+      });
+    });
+    el.querySelectorAll('[data-sale-seller-row]').forEach((row) => {
+      row.addEventListener('click', () => {
+        selectedSellerFilter = row.dataset.saleSellerRow || 'all';
+        notify();
+      });
+    });
+    el.querySelector('#salesResetSeller')?.addEventListener('click', () => {
+      selectedSellerFilter = 'all';
+      notify();
+    });
+    el.querySelector('#salesSellerSort')?.addEventListener('change', (e) => {
+      sellerSummarySort = e.target.value;
+      notify();
+    });
+    el.querySelector('#salesListSort')?.addEventListener('change', (e) => {
+      salesListSort = e.target.value;
+      notify();
+    });
+
     const bagsEl = el.querySelector('#saleBags');
     const customWrap = el.querySelector('#customPriceWrap');
     const customInput = el.querySelector('#saleCustomPrice');
