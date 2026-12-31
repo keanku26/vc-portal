@@ -167,6 +167,7 @@ body {
   margin-left: var(--sidebar-w);
   flex: 1;
   min-width: 0;
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
 }
@@ -179,7 +180,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 10px 14px;
   padding: calc(12px + env(safe-area-inset-top, 0px)) 28px 12px;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
@@ -347,6 +349,17 @@ body {
 .form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .form-row-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 
+/* ---------- Medium / Split-Screen Desktop & Tablet Breakpoints ---------- */
+@media (max-width: 1240px) {
+  .app-main { padding: 24px 22px 96px; }
+  .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+}
+
+@media (max-width: 1080px) {
+  .grid-2-wide { grid-template-columns: 1fr; gap: 16px; }
+  .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+}
+
 /* ---------- Mobile Bottom Nav ---------- */
 .mobile-bottom-nav { display: none; }
 
@@ -363,7 +376,7 @@ body {
   .role-btn { flex: 1; text-align: center; padding: 6px 4px; font-size: 11px; }
 
   .app-main {
-    max-width: 640px;
+    max-width: 720px;
     padding: 18px 16px 104px;
   }
 
@@ -415,6 +428,7 @@ body {
   }
 }
 
-@media (max-width: 520px) {
+@media (max-width: 560px) {
+  .grid-6, .grid-4, .grid-3 { grid-template-columns: 1fr; gap: 12px; }
   .form-row, .form-row-3 { grid-template-columns: 1fr; }
 }

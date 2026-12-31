@@ -85,14 +85,15 @@
 
 .card h3 {
   margin: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+  display: block;
   font-size: 15.5px;
   font-weight: 800;
   letter-spacing: -0.015em;
   color: var(--ink);
+  line-height: 1.35;
+  min-width: 0;
 }
+.card h3 .ico { margin-right: 7px; vertical-align: -3px; }
 
 .card h4 {
   margin: 18px 0 10px;
@@ -136,19 +137,21 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
 }
 
 .kpi-label {
+  display: block;
   font-size: 11.5px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--sub);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  line-height: 1.45;
+  min-width: 0;
 }
+.kpi-label .ico { margin-right: 5px; vertical-align: -2px; }
 
 .kpi-value {
   font-size: clamp(20px, 2.2vw, 26px);
@@ -233,7 +236,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   padding: 13px 16px;
   border-radius: var(--r-sm);
   font-size: 13px;
@@ -242,7 +246,7 @@
   border: 1px solid transparent;
   line-height: 1.45;
 }
-.banner-inner { display: flex; align-items: center; gap: 10px; }
+.banner-inner { display: flex; align-items: flex-start; gap: 10px; min-width: 0; flex: 1 1 200px; }
 .banner.info { background: var(--brand-soft); color: var(--brand-dark); border-color: color-mix(in srgb, var(--brand) 25%, transparent); }
 .banner.good { background: var(--good-bg); color: var(--good); border-color: var(--good-border); }
 .banner.warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn-border); }
@@ -254,7 +258,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 10px 14px;
   padding: 14px 16px;
   border-radius: var(--r-sm);
   border: 1px solid var(--line);
@@ -267,11 +272,11 @@
 .alert-item.warn { background: var(--warn-bg); border-color: var(--warn-border); }
 .alert-item.good { background: var(--good-bg); border-color: var(--good-border); cursor: default; }
 
-.alert-body { min-width: 0; }
+.alert-body { min-width: 0; flex: 1 1 200px; }
 .alert-title { font-weight: 700; font-size: 13.5px; color: var(--ink); }
 .alert-desc  { font-size: 12.5px; color: var(--sub); margin-top: 3px; }
 .alert-owner { font-size: 11.5px; font-weight: 700; color: var(--brand-dark); margin-top: 4px; }
-.alert-cta   { flex: 0 0 auto; font-size: 12.5px; font-weight: 700; color: var(--brand-dark); white-space: nowrap; }
+.alert-cta   { flex: 0 0 auto; font-size: 12.5px; font-weight: 700; color: var(--brand-dark); white-space: nowrap; margin-left: auto; }
 
 /* ---------- Status Pills ---------- */
 .pill {
@@ -284,7 +289,8 @@
   font-weight: 700;
   background: var(--chip);
   color: var(--sub);
-  white-space: nowrap;
+  max-width: 100%;
+  line-height: 1.3;
 }
 .pill.good  { background: var(--good-bg); color: var(--good); }
 .pill.warn  { background: var(--warn-bg); color: var(--warn); }
@@ -310,7 +316,8 @@
   font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  max-width: 100%;
+  line-height: 1.3;
   background: var(--chip);
   color: var(--ink);
   border: 1px solid transparent;
@@ -471,7 +478,8 @@ input:focus, select:focus, textarea:focus {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 10px 14px;
   padding: 13px 15px;
   border-radius: var(--r-sm);
   border: 1px solid var(--line);
@@ -490,14 +498,15 @@ input:focus, select:focus, textarea:focus {
   border-left: 4px solid var(--good);
 }
 
-.list-row.stack { flex-direction: column; align-items: stretch; gap: 10px; }
+.list-row.stack { flex-direction: column; align-items: stretch; gap: 10px; flex-wrap: nowrap; }
 .list-row.clickable { cursor: pointer; }
 .list-row.clickable:hover { border-color: var(--brand); }
 
-.row-main { min-width: 0; flex: 1; }
-.row-title { font-weight: 700; font-size: 14px; color: var(--ink); display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-.row-meta  { font-size: 12.5px; color: var(--sub); margin-top: 3px; line-height: 1.45; }
-.row-right { text-align: right; flex: 0 0 auto; }
+.row-main { min-width: 160px; flex: 1 1 180px; }
+.row-title { font-weight: 700; font-size: 14px; color: var(--ink); display: block; line-height: 1.4; overflow-wrap: break-word; }
+.row-title .pill, .row-title .mtag { vertical-align: middle; margin: 1px 2px 1px 4px; }
+.row-meta  { font-size: 12.5px; color: var(--sub); margin-top: 3px; line-height: 1.45; overflow-wrap: anywhere; }
+.row-right { text-align: right; flex: 0 0 auto; margin-left: auto; }
 
 .amount { font-weight: 800; font-size: 14.5px; color: var(--brand-dark); white-space: nowrap; }
 .amount.good { color: var(--good); }
@@ -505,16 +514,18 @@ input:focus, select:focus, textarea:focus {
 
 .money-line {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 4px 12px;
   padding: 10px 0;
   border-bottom: 1px solid var(--line);
   font-size: 13.5px;
   color: var(--sub);
 }
+.money-line > span { min-width: 0; }
 .money-line:last-child { border-bottom: none; }
-.money-line strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+.money-line strong { color: var(--ink); font-variant-numeric: tabular-nums; margin-left: auto; text-align: right; }
 .money-line.total { font-weight: 800; color: var(--ink); border-top: 1.5px solid var(--line-strong); border-bottom: none; padding-top: 12px; }
 .money-line.total strong { font-size: 15.5px; color: var(--brand-dark); }
 
@@ -685,16 +696,17 @@ input:focus, select:focus, textarea:focus {
 /* ---------- At-a-Glance Period Rows & Toggle Switch ---------- */
 .glance-row {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 2px 10px;
   padding: 7px 0;
   border-bottom: 1px solid var(--line);
   font-size: 13px;
 }
 .glance-row:last-child { border-bottom: none; padding-bottom: 0; }
 .glance-row .g-lbl { color: var(--sub); font-weight: 600; }
-.glance-row .g-val { font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; }
+.glance-row .g-val { font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; margin-left: auto; }
 .glance-row .g-sub { font-size: 11px; color: var(--muted); font-weight: 600; display: block; }
 
 .toggle-switch {
