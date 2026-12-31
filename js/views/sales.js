@@ -12,13 +12,29 @@ import { buildRejectedSaleSet, summarizeSales } from '../state/metrics.js';
 import {
   currentEmployeeSlug,
   effectiveRole,
+  loadOwnerAnalytics,
   logAudit,
   notify,
   recordSaleWithOfflineSupport,
   refreshCoreData,
   state,
 } from '../state/store.js';
-import { anyNegative, escapeHtml, fmtDateLabel, fmtNum, fmtTime, money, showToast, showUndoToast, slugify } from '../utils.js';
+import {
+  anyNegative,
+  downloadCsv,
+  escapeHtml,
+  fmtDateLabel,
+  fmtNum,
+  fmtShortDate,
+  fmtTime,
+  getMonthRange,
+  getWeekRange,
+  getYtdRange,
+  money,
+  showToast,
+  showUndoToast,
+  slugify,
+} from '../utils.js';
 
 let selectedPrice = null;
 let isCustomPrice = false;
@@ -27,14 +43,106 @@ let selectedProduct = 'sachet';
 let selectedSellerFilter = 'all'; // 'all' | seller slug (Owner & Manager only)
 let sellerSummarySort = 'revenue'; // 'revenue' | 'bags' | 'cash' | 'name'
 let salesListSort = 'newest'; // 'newest' | 'amount' | 'bags' | 'seller'
+let salesPeriod = 'day'; // 'day' | 'week' | 'month' | 'ytd' | 'custom' (Owner only)
+let salesCustomFrom = '';
+let salesCustomTo = '';
 
 export function renderSalesModule() {
   const role = effectiveRole();
+  const isOwner = role === 'owner';
   const isSupervisor = role !== 'employee';
   const mySlug = currentEmployeeSlug();
   const myName = state.user?.name || state.user?.username || 'Employee';
   const day = state.currentDate;
   const rejectedSet = buildRejectedSaleSet(state.credits);
+
+  // Resolve Owner period window (anchored cleanly to selected operational day)
+  const activePeriod = isOwner ? salesPeriod : 'day';
+  const isMultiDay = activePeriod !== 'day';
+  let pFrom = day;
+  let pTo = day;
+  let periodLabel = fmtDateLabel(day);
+
+  if (activePeriod === 'week') {
+    const wk = getWeekRange(day);
+    pFrom = wk.from;
+    pTo = day < wk.to ? day : wk.to;
+    periodLabel = `Week (${fmtShortDate(pFrom)} – ${fmtShortDate(pTo)})`;
+  } else if (activePeriod === 'month') {
+    const mo = getMonthRange(day);
+    pFrom = mo.from;
+    pTo = day < mo.to ? day : mo.to;
+    periodLabel = `${mo.label} (${fmtShortDate(pFrom)} – ${fmtShortDate(pTo)})`;
+  } else if (activePeriod === 'ytd') {
+    const ytd = getYtdRange(day);
+    pFrom = ytd.from;
+    pTo = ytd.to;
+    periodLabel = `YTD ${day.slice(0, 4)} (Jan 1 – ${fmtShortDate(pTo)})`;
+  } else if (activePeriod === 'custom') {
+    const mo = getMonthRange(day);
+    const rawF = salesCustomFrom || mo.from;
+    const rawT = salesCustomTo || day;
+    pFrom = rawF <= rawT ? rawF : rawT;
+    pTo = rawF <= rawT ? rawT : rawF;
+    periodLabel = `${fmtShortDate(pFrom)} – ${fmtShortDate(pTo)}`;
+  }
+
+  const ownerPeriodBar = isOwner
+    ? `<div class="card" style="padding:14px 18px;margin-bottom:18px;border-color:color-mix(in srgb, var(--brand) 30%, var(--line))">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+          <div>
+            <div style="font-size:13px;font-weight:800;color:var(--ink)">Sales Period · <span class="c-sold">${escapeHtml(periodLabel)}</span></div>
+            <div class="small">${isMultiDay ? 'Viewing multi-day sales totals &amp; field seller rankings across this period' : 'Viewing single operational day — switch to Week, Month, YTD, or Custom Range anytime'}</div>
+          </div>
+          <div class="period-bar" style="margin-bottom:0">
+            ${[
+              ['day', 'Selected Day'],
+              ['week', 'This Week'],
+              ['month', 'This Month'],
+              ['ytd', `YTD (${day.slice(0, 4)})`],
+              ['custom', 'Custom Range'],
+            ]
+              .map(([k, lbl]) => `<button type="button" class="chip ${activePeriod === k ? 'active' : ''}" data-sales-period="${k}">${lbl}</button>`)
+              .join('')}
+          </div>
+        </div>
+        <div class="custom-range" style="display:${activePeriod === 'custom' ? 'flex' : 'none'};margin-top:12px;margin-bottom:0">
+          <label style="margin:0">From</label>
+          <input type="date" id="salesCustFrom" value="${escapeHtml(pFrom)}">
+          <label style="margin:0">To</label>
+          <input type="date" id="salesCustTo" value="${escapeHtml(pTo)}">
+          <button type="button" class="btn btn-sm btn-primary" id="salesApplyCust">Apply</button>
+        </div>
+      </div>`
+    : '';
+
+  // Ensure multi-day sales are loaded cleanly for Owner when viewing Week / Month / YTD / Custom
+  const cached = state.ownerRangeData;
+  if (isMultiDay && (!cached || cached.from > pFrom || cached.to < pTo)) {
+    if (!state.ownerLoading) {
+      setTimeout(() => loadOwnerAnalytics(pFrom, pTo), 0);
+    }
+    return {
+      html: `
+        <div class="page-head">
+          <div>
+            <h2>Sales</h2>
+            <div class="page-sub">${escapeHtml(periodLabel)}</div>
+          </div>
+        </div>
+        ${ownerPeriodBar}
+        <div class="card"><div class="empty-state">Loading sales records for ${escapeHtml(periodLabel)}…</div></div>
+      `,
+      wire: (el) => wirePeriodBar(el, day),
+    };
+  }
+
+  const periodSalesPool = isMultiDay
+    ? (cached?.sales || []).filter((s) => {
+        const d = s.day || '';
+        return d >= pFrom && d <= pTo;
+      })
+    : state.daySales;
 
   // Build per-seller summaries for Owner & Manager filtering & comparison
   const sellerMap = new Map();
@@ -45,7 +153,7 @@ export function renderSalesModule() {
         const sl = slugify(r.name || r.id);
         if (!sellerMap.has(sl)) sellerMap.set(sl, { slug: sl, name: r.name, sales: [] });
       });
-    state.daySales.forEach((s) => {
+    periodSalesPool.forEach((s) => {
       const nm = (s.employeeName || 'Unassigned').trim();
       const sl = slugify(nm);
       if (!sellerMap.has(sl)) sellerMap.set(sl, { slug: sl, name: nm, sales: [] });
@@ -81,8 +189,8 @@ export function renderSalesModule() {
     role === 'employee'
       ? state.daySales.filter((s) => slugify(s.employeeName || '') === mySlug)
       : selectedSellerFilter === 'all'
-        ? state.daySales
-        : state.daySales.filter((s) => slugify((s.employeeName || 'Unassigned').trim()) === selectedSellerFilter);
+        ? periodSalesPool
+        : periodSalesPool.filter((s) => slugify((s.employeeName || 'Unassigned').trim()) === selectedSellerFilter);
 
   const visibleSales = [...baseSales].sort((a, b) => {
     if (salesListSort === 'amount') return (Number(b.amount) || 0) - (Number(a.amount) || 0) || (b.ts || 0) - (a.ts || 0);
@@ -207,17 +315,18 @@ export function renderSalesModule() {
           ${
             freeEntries.length
               ? freeEntries
+                  .slice(0, 100)
                   .map(
                     (s) => `<div class="list-row">
                       <div class="row-main">
                         <div class="row-title">${escapeHtml(resolveCustName(s))} <span style="color:var(--muted);font-weight:500;opacity:0.78">- ${escapeHtml(s.employeeName || 'Seller')}</span></div>
-                        <div class="row-meta">On sale of ${fmtNum(s.bags)} bags @ ${money(s.pricePerBag)} · ${fmtTime(s.ts)}</div>
+                        <div class="row-meta">On sale of ${fmtNum(s.bags)} bags @ ${money(s.pricePerBag)} · ${isMultiDay && s.day ? `${fmtShortDate(s.day)} ` : ''}${fmtTime(s.ts)}</div>
                       </div>
                       <span class="mtag free">+${fmtNum(s.freeBags)} free</span>
                     </div>`
                   )
                   .join('')
-              : '<div class="empty-state">No free promotional bags given on this day.</div>'
+              : `<div class="empty-state">No free promotional bags given in this ${isMultiDay ? 'period' : 'day'}.</div>`
           }
         </div>
       </div>
@@ -232,17 +341,18 @@ export function renderSalesModule() {
           ${
             damagedEntries.length
               ? damagedEntries
+                  .slice(0, 100)
                   .map(
                     (s) => `<div class="list-row row-damage">
                       <div class="row-main">
                         <div class="row-title">${escapeHtml(resolveCustName(s))} <span style="color:var(--muted);font-weight:500;opacity:0.78">- ${escapeHtml(s.employeeName || 'Seller')}</span></div>
-                        <div class="row-meta">Replaced / damaged on route (sale of ${fmtNum(s.bags)} bags) · ${fmtTime(s.ts)}</div>
+                        <div class="row-meta">Replaced / damaged on route (sale of ${fmtNum(s.bags)} bags) · ${isMultiDay && s.day ? `${fmtShortDate(s.day)} ` : ''}${fmtTime(s.ts)}</div>
                       </div>
                       <span class="mtag damage">${fmtNum(s.damagedBags)} replaced</span>
                     </div>`
                   )
                   .join('')
-              : '<div class="empty-state">No damaged or replaced bags reported on sales routes this day.</div>'
+              : `<div class="empty-state">No damaged or replaced bags reported on sales routes in this ${isMultiDay ? 'period' : 'day'}.</div>`
           }
         </div>
       </div>
@@ -254,10 +364,10 @@ export function renderSalesModule() {
       ? `<div class="card" style="padding:14px 18px;margin-bottom:18px;border-color:color-mix(in srgb, var(--brand) 28%, var(--line))">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
             <div style="font-size:13px;font-weight:800;color:var(--ink)">Filter by Field Seller</div>
-            ${selectedSellerFilter !== 'all' ? '<button type="button" class="btn btn-sm" id="salesResetSeller">Show All Sellers</button>' : `<span class="small">${sellerSummaries.length} seller${sellerSummaries.length === 1 ? '' : 's'} with sales on this day</span>`}
+            ${selectedSellerFilter !== 'all' ? '<button type="button" class="btn btn-sm" id="salesResetSeller">Show All Sellers</button>' : `<span class="small">${sellerSummaries.length} seller${sellerSummaries.length === 1 ? '' : 's'} with sales in this ${isMultiDay ? 'period' : 'day'}</span>`}
           </div>
           <div class="period-bar" style="margin-bottom:0">
-            <button type="button" class="chip ${selectedSellerFilter === 'all' ? 'active' : ''}" data-sale-seller="all">All Sellers (${state.daySales.length})</button>
+            <button type="button" class="chip ${selectedSellerFilter === 'all' ? 'active' : ''}" data-sale-seller="all">All Sellers (${periodSalesPool.length})</button>
             ${sellerSummaries
               .map(
                 (x) =>
@@ -272,7 +382,7 @@ export function renderSalesModule() {
     isSupervisor && selectedSellerFilter === 'all' && sellerSummaries.length > 0
       ? `<div class="card">
           <div class="card-head">
-            <h3>${icon('customers', 18)} Sales by Field Seller (${fmtDateLabel(day)})</h3>
+            <h3>${icon('customers', 18)} Sales by Field Seller (${escapeHtml(periodLabel)})</h3>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
               <span class="small" style="font-weight:600">Sort by:</span>
               <select id="salesSellerSort" style="width:auto;height:34px;font-size:12.5px;padding:4px 10px">
@@ -326,15 +436,19 @@ export function renderSalesModule() {
           role === 'employee'
             ? `Your sales · ${fmtDateLabel(day)}`
             : activeSellerObj
-              ? `Filtered to ${escapeHtml(activeSellerObj.name)} · ${fmtDateLabel(day)}`
-              : `All recorded sales · ${fmtDateLabel(day)}`
+              ? `Filtered to ${escapeHtml(activeSellerObj.name)} · ${escapeHtml(periodLabel)}`
+              : `All recorded sales · ${escapeHtml(periodLabel)}`
         }</div>
       </div>
-      <span class="pill">${visibleSales.length} entr${visibleSales.length === 1 ? 'y' : 'ies'}</span>
+      <div class="head-actions">
+        ${isOwner && visibleSales.length ? `<button type="button" class="btn btn-sm" id="salesExportCsv">${icon('download', 14)} Export CSV</button>` : ''}
+        <span class="pill">${visibleSales.length} entr${visibleSales.length === 1 ? 'y' : 'ies'}</span>
+      </div>
     </div>
 
     ${confirmBanner}
     ${noTripWarn}
+    ${ownerPeriodBar}
     ${sellerFilterBar}
 
     <!-- Redesigned 3-Card Sales Summary: Bags Sold | Sales Value (with Cash/MoMo/Credit inside) | Collected (Cash + MoMo) -->
@@ -366,7 +480,7 @@ export function renderSalesModule() {
       <div class="kpi-card profit">
         <div class="kpi-label">${icon('money', 14)} Collected (<span class="c-cash">Cash</span> + <span class="c-momo">MoMo</span>)</div>
         <div class="kpi-value good">${money(cashAndMomo)}</div>
-        <div class="kpi-sub">Money received today (excludes unpaid Credit)</div>
+        <div class="kpi-sub">Money received in this ${isMultiDay ? 'period' : 'day'} (excludes unpaid Credit)</div>
       </div>
     </div>
 
@@ -377,7 +491,7 @@ export function renderSalesModule() {
 
     <div class="card">
       <div class="card-head">
-        <h3>Recent Sales${activeSellerObj ? ` · ${escapeHtml(activeSellerObj.name)}` : ''} (${fmtDateLabel(day)})</h3>
+        <h3>${isMultiDay ? 'Sales Records' : 'Recent Sales'}${activeSellerObj ? ` · ${escapeHtml(activeSellerObj.name)}` : ''} (${escapeHtml(periodLabel)})</h3>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <select id="salesListSort" style="width:auto;height:34px;font-size:12.5px;padding:4px 10px" aria-label="Sort sales list">
             <option value="newest" ${salesListSort === 'newest' ? 'selected' : ''}>Newest first</option>
@@ -400,7 +514,7 @@ export function renderSalesModule() {
                   return `<div class="list-row">
                     <div class="row-main">
                       <div class="row-title"><span class="c-sold">${fmtNum(s.bags)} bags</span> @ ${money(s.pricePerBag)} · <span class="c-${payCls === 'damage' ? 'damage' : payCls}">${money(s.amount)}</span> ${rejected ? '<span class="mtag damage">Credit Rejected</span>' : ''}</div>
-                      <div class="row-meta">${role !== 'employee' && s.employeeName ? `<strong>${escapeHtml(s.employeeName)}</strong> · ` : ''}${s.customerName ? `${escapeHtml(s.customerName)} · ` : ''}${fmtTime(s.ts)}</div>
+                      <div class="row-meta">${role !== 'employee' && s.employeeName ? `<strong>${escapeHtml(s.employeeName)}</strong> · ` : ''}${s.customerName ? `${escapeHtml(s.customerName)} · ` : ''}${isMultiDay && s.day ? `${fmtShortDate(s.day)} · ` : ''}${fmtTime(s.ts)}</div>
                       ${
                         s.freeBags || s.damagedBags
                           ? `<div class="tag-row">
@@ -414,13 +528,35 @@ export function renderSalesModule() {
                   </div>`;
                 })
                 .join('')
-            : '<div class="empty-state">No sales logged yet for this day.</div>'
+            : `<div class="empty-state">No sales logged in this ${isMultiDay ? 'period' : 'day'}.</div>`
         }
       </div>
     </div>
   `;
 
   function wire(el) {
+    wirePeriodBar(el, day);
+
+    el.querySelector('#salesExportCsv')?.addEventListener('click', () => {
+      const rows = [
+        ['Date', 'Field Seller', 'Customer', 'Bags', 'Price', 'Amount (GHS)', 'Payment', 'Free Bags', 'Damaged Bags', 'Status'],
+        ...visibleSales.map((s) => [
+          s.day || day,
+          s.employeeName || '',
+          s.customerName || '',
+          Number(s.bags) || 0,
+          Number(s.pricePerBag) || 0,
+          (Number(s.amount) || 0).toFixed(2),
+          s.paymentType || '',
+          Number(s.freeBags) || 0,
+          Number(s.damagedBags) || 0,
+          s.creditStatus || 'ok',
+        ]),
+      ];
+      const sellerSuffix = activeSellerObj ? `-${slugify(activeSellerObj.name)}` : '';
+      downloadCsv(`vintage-cool-sales-${pFrom}_${pTo}${sellerSuffix}.csv`, rows);
+      showToast('Exported sales CSV');
+    });
     el.querySelectorAll('[data-sale-seller]').forEach((b) => {
       b.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -627,4 +763,28 @@ export function renderSalesModule() {
   }
 
   return { html, wire };
+}
+
+function wirePeriodBar(el, day) {
+  el.querySelectorAll('[data-sales-period]').forEach((b) => {
+    b.addEventListener('click', () => {
+      salesPeriod = b.dataset.salesPeriod || 'day';
+      if (salesPeriod === 'custom' && !salesCustomFrom) {
+        const mo = getMonthRange(day);
+        salesCustomFrom = mo.from;
+        salesCustomTo = day;
+      }
+      notify();
+    });
+  });
+
+  el.querySelector('#salesApplyCust')?.addEventListener('click', () => {
+    const f = el.querySelector('#salesCustFrom')?.value;
+    const t = el.querySelector('#salesCustTo')?.value;
+    if (!f || !t) return showToast('Select both start and end dates');
+    salesCustomFrom = f;
+    salesCustomTo = t;
+    state.ownerRangeData = null;
+    notify();
+  });
 }
