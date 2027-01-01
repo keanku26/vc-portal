@@ -1,14 +1,15 @@
-/* Vintage Cool Hub — Production Service Worker (v15)
+/* Vintage Cool Hub — Production Service Worker (v16)
    Strategy:
    - Static app shell (HTML, CSS, JS, manifest, icons) cached for instant launch
      on Android, iOS/iPadOS, and Desktop PWAs.
    - Live Supabase business data & all non-GET writes are NEVER cached. */
 
-const VERSION = 'vc-hub-v15';
+const VERSION = 'vc-hub-v16';
 const SHELL = [
   './',
   './index.html',
   './manifest.json',
+  './icons/favicon.svg',
   './icons/icon-180.png',
   './icons/icon-192.png',
   './icons/icon-512.png',

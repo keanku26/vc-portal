@@ -784,9 +784,11 @@ input:focus, select:focus, textarea:focus {
   text-align: center;
 }
 .login-drop {
-  width: 54px; height: 54px; margin: 0 auto 12px; border-radius: 15px;
-  background: #114B9F; display: flex; align-items: center; justify-content: center;
-  box-shadow: 0 8px 20px rgba(17, 75, 159, 0.35);
+  width: 58px; height: 58px; margin: 0 auto 12px; border-radius: 16px;
+  background: linear-gradient(145deg, #ffffff, #e8f2ff);
+  border: 1px solid rgba(19, 74, 155, 0.16);
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 8px 20px rgba(19, 74, 155, 0.16);
 }
 .login-wordmark { font-size: 24px; font-weight: 800; letter-spacing: -0.025em; color: #0A3675; }
 .login-wordmark span { color: #DC2626; }

@@ -63,7 +63,8 @@ body {
   width: 38px;
   height: 38px;
   border-radius: 11px;
-  background: linear-gradient(145deg, #0A3675, #114B9F);
+  background: linear-gradient(145deg, #ffffff, #e8f2ff);
+  border: 1px solid rgba(19, 74, 155, 0.18);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -200,7 +201,8 @@ body {
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: linear-gradient(145deg, #0A3675, #114B9F);
+  background: linear-gradient(145deg, #ffffff, #e8f2ff);
+  border: 1px solid rgba(19, 74, 155, 0.18);
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
